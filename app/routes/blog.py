@@ -221,6 +221,7 @@ def add_comment(post_id):
     """Add a new comment (authenticated users only) demonstrating XSS storage and rendering."""
     db = get_db()
     post = db.execute("SELECT id FROM posts WHERE id = ?", (post_id,)).fetchone()
+
     if not post:
         abort(404)
 
@@ -232,14 +233,23 @@ def add_comment(post_id):
         )
 
     content = request.form.get("content", "").strip()
+
+    # Input Validation: Check empty content
     if not content:
         flash("Comment content cannot be empty.", "danger")
         return redirect(url_for("blog.post_detail", post_id=post_id))
 
+    # Input Validation: Check maximum length
+    if len(content) > 1000:
+        flash("Comment cannot exceed 1000 characters.", "danger")
+        return redirect(url_for("blog.post_detail", post_id=post_id))
+
+    # Store comment using a parameterized query
     db.execute(
         "INSERT INTO comments (post_id, user_id, author_name, content) VALUES (?, ?, ?, ?)",
         (post_id, authenticated_user["id"], authenticated_user["username"], content),
     )
+
     db.commit()
 
     flash("Comment submitted successfully.", "success")

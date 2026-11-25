@@ -1,12 +1,15 @@
 """Flask application factory."""
 
-from flask import Flask, session, request, redirect, url_for
+from flask import Flask, redirect, request, session, url_for
+
 from app.config import Config, TestConfig
-from app.db import init_app as init_db_app, get_db
+from app.db import get_db
+from app.db import init_app as init_db_app
 from app.security import (
-    get_security_mode,
-    get_csrf_token,
     MODE_SECURE,
+    get_csrf_token,
+    get_security_mode,
+    is_secure_mode,
 )
 
 
@@ -27,6 +30,7 @@ def create_app(test_config=None, role="full"):
 
     # Register custom template filters
     from app.markdown import render_markdown
+
     app.add_template_filter(render_markdown, "markdown")
 
     # Inject security mode, current user, and cross-port URL helpers into Jinja templates
@@ -77,16 +81,29 @@ def create_app(test_config=None, role="full"):
         app.register_blueprint(blog_bp)
 
     if role in ("lab", "full"):
-        from app.routes.security_mode import security_mode_bp
         from app.routes.lab import lab_bp
+        from app.routes.security_mode import security_mode_bp
 
         app.register_blueprint(security_mode_bp)
         app.register_blueprint(lab_bp)
 
     if role == "lab":
+
         @app.route("/")
         def lab_root():
             """Redirect lab server root directly to the demonstration guide."""
             return redirect(url_for("lab.guide"))
+
+    @app.after_request
+    def add_security_headers(response):
+        if role in ("blog", "full") and is_secure_mode():
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "script-src 'self'; "
+                "object-src 'none'; "
+                "base-uri 'self';"
+            )
+
+        return response
 
     return app
