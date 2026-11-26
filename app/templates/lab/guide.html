@@ -222,12 +222,18 @@
                         (<code>{% raw %}{{ comment.content }}{% endraw %}</code>) converts <code>&lt;</code>,
                         <code>&gt;</code>, <code>&amp;</code>, <code>"</code>, and <code>'</code> into their
                         corresponding HTML entities, displaying the payload as harmless text without executing code.
+                        As defense in depth, Secure Mode also sends a strict
+                        <code>Content-Security-Policy</code> header
+                        (<code>default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';</code>)
+                        and <code>X-Content-Type-Options: nosniff</code> to block inline script execution and external
+                        form submission. Both modes enforce a 5,000-character comment length limit on both client and
+                        server so input validation remains active without truncating demonstration payloads.
                     </p>
 
                     <div class="source-ref">
-                        <strong>Source Code Reference:</strong> <code>app/templates/blog/post.html</code> (line 55-60)
-                        &amp;
-                        <code>app/routes/blog.py:add_comment()</code>
+                        <strong>Source Code Reference:</strong> <code>app/templates/blog/post.html</code> (lines 114-121),
+                        <code>app/routes/blog.py:add_comment()</code> &amp;
+                        <code>app/__init__.py:add_security_headers()</code>
                     </div>
                 </div>
             </section>
@@ -346,12 +352,15 @@
                     <p><strong>Secure Mode:</strong> Jinja2 context-aware auto-escaping
                         (<code>{% raw %}{{ query }}{% endraw %}</code>) encodes <code>&lt;script&gt;</code> into
                         harmless HTML entities. The payload renders as plain text, no JavaScript runs, and no forged
-                        comment is created.
+                        comment is created. As defense in depth, Secure Mode also enforces a strict
+                        <code>Content-Security-Policy</code> header blocking inline scripts and
+                        <code>X-Content-Type-Options: nosniff</code>.
                     </p>
 
                     <div class="source-ref">
-                        <strong>Source Code Reference:</strong> <code>app/templates/blog/index.html</code> (line 30-42),
-                        <code>app/routes/blog.py:index()</code>, <code>app/routes/blog.py:add_comment()</code> &amp;
+                        <strong>Source Code Reference:</strong> <code>app/templates/blog/index.html</code> (lines 31-42),
+                        <code>app/routes/blog.py:index()</code>, <code>app/routes/blog.py:add_comment()</code>,
+                        <code>app/__init__.py:add_security_headers()</code> &amp;
                         <code>app/config.py:Config.SESSION_COOKIE_HTTPONLY</code>
                     </div>
                 </div>

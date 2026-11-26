@@ -18,6 +18,7 @@ from app.security import is_secure_mode
 blog_bp = Blueprint("blog", __name__)
 
 PER_PAGE = 4
+MAX_COMMENT_LENGTH = 5000
 
 
 def _split_markdown_blocks(content: str) -> list[str]:
@@ -240,8 +241,8 @@ def add_comment(post_id):
         return redirect(url_for("blog.post_detail", post_id=post_id))
 
     # Input Validation: Check maximum length
-    if len(content) > 1000:
-        flash("Comment cannot exceed 1000 characters.", "danger")
+    if len(content) > MAX_COMMENT_LENGTH:
+        flash(f"Comment cannot exceed {MAX_COMMENT_LENGTH} characters.", "danger")
         return redirect(url_for("blog.post_detail", post_id=post_id))
 
     # Store comment using a parameterized query

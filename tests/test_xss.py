@@ -1,5 +1,7 @@
 """Tests for Stored XSS vulnerability in Vulnerable Mode vs Context-Aware Output Encoding in Secure Mode."""
 
+import html
+import re
 from app.security import MODE_SECURE, MODE_VULNERABLE
 
 
@@ -212,3 +214,67 @@ def test_lab_guide_reflected_xss_documentation(lab_client):
     assert b"payload-rxss-url" in res.data
     assert b"encodeURIComponent" in res.data
     assert b"location.replace" in res.data
+
+
+def test_security_headers_by_mode(lab_client, blog_client):
+    """CSP and nosniff headers are sent in Secure Mode and omitted in Vulnerable Mode."""
+    lab_client.post("/security/toggle", data={"mode": MODE_SECURE})
+    for path in ("/", "/posts/1"):
+        res_sec = blog_client.get(path)
+        assert res_sec.status_code == 200
+        csp = res_sec.headers.get("Content-Security-Policy", "")
+        assert "default-src 'self'" in csp
+        assert "script-src 'self'" in csp
+        assert "object-src 'none'" in csp
+        assert "base-uri 'self'" in csp
+        assert "form-action 'self'" in csp
+        assert "frame-ancestors 'none'" in csp
+        assert res_sec.headers.get("X-Content-Type-Options") == "nosniff"
+
+    lab_client.post("/security/toggle", data={"mode": MODE_VULNERABLE})
+    for path in ("/", "/posts/1"):
+        res_vuln = blog_client.get(path)
+        assert res_vuln.status_code == 200
+        assert "Content-Security-Policy" not in res_vuln.headers
+        assert "X-Content-Type-Options" not in res_vuln.headers
+
+
+def test_comment_length_validation_and_guide_phish_payload(lab_client, blog_client):
+    """Real /lab/guide phishing payload is accepted in both modes; comments over 5000 chars are rejected."""
+    guide_html = lab_client.get("/lab/guide").get_data(as_text=True)
+    match = re.search(
+        r'id="payload-xss-phish"[^>]*>(.*?)</textarea>', guide_html, re.DOTALL
+    )
+    assert match is not None
+    phish_payload = html.unescape(match.group(1))
+    assert len(phish_payload) < 5000
+
+    # Vulnerable Mode: full phishing payload is stored and rendered raw
+    lab_client.post("/security/toggle", data={"mode": MODE_VULNERABLE})
+    _login_alice(blog_client)
+    res_add = blog_client.post(
+        "/posts/1/comments",
+        data={"content": phish_payload},
+        follow_redirects=True,
+    )
+    assert res_add.status_code == 200
+    assert b"Comment submitted successfully." in res_add.data
+    assert b'<div id="phish-modal"' in res_add.data
+
+    # Secure Mode: full phishing payload is rendered escaped
+    lab_client.post("/security/toggle", data={"mode": MODE_SECURE})
+    res_sec = blog_client.get("/posts/1")
+    assert res_sec.status_code == 200
+    assert b'<div id="phish-modal"' not in res_sec.data
+    assert b"&lt;div id=" in res_sec.data
+
+    # Over-limit comment (> 5000 chars) is rejected with flash message
+    oversized = "a" * 5001
+    res_over = blog_client.post(
+        "/posts/1/comments",
+        data={"content": oversized},
+        follow_redirects=True,
+    )
+    assert res_over.status_code == 200
+    assert b"Comment cannot exceed 5000 characters." in res_over.data
+    assert oversized.encode() not in res_over.data

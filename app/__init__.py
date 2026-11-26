@@ -101,8 +101,11 @@ def create_app(test_config=None, role="full"):
                 "default-src 'self'; "
                 "script-src 'self'; "
                 "object-src 'none'; "
-                "base-uri 'self';"
+                "base-uri 'self'; "
+                "form-action 'self'; "
+                "frame-ancestors 'none';"
             )
+            response.headers["X-Content-Type-Options"] = "nosniff"
 
         return response
 

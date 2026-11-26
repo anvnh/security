@@ -74,7 +74,7 @@
                 rows="3"
                 placeholder="Write your comment..."
                 required
-                maxlength="1000"
+                maxlength="5000"
                 class="form-control"
             ></textarea>
         </div>
@@ -112,10 +112,12 @@
                 <span class="comment-date">{{ comment.created_at }}</span>
             </div>
             <div class="comment-content">
-                {# In Secure Mode, Jinja2 auto-escapes. In Vulnerable Mode,
-                content is rendered unescaped #} {% if is_secure %} {{
-                comment.content }} {% else %} {{ comment.content | safe }} {%
-                endif %}
+                {# In Secure Mode, Jinja2 auto-escapes. In Vulnerable Mode, content is rendered unescaped #}
+                {% if is_secure %}
+                {{ comment.content }}
+                {% else %}
+                {{ comment.content | safe }}
+                {% endif %}
             </div>
         </div>
         {% endfor %} {% else %}
