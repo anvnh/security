@@ -149,7 +149,7 @@ def test_lab_guide_and_reset(lab_client):
     """Lab guide is accessible on :5001 and database reset restores initial state."""
     guide_res = lab_client.get("/lab/guide")
     assert guide_res.status_code == 200
-    assert b"Security Laboratory Demonstration Guide" in guide_res.data
+    assert "Hướng dẫn Demo Phòng thí nghiệm Bảo mật".encode("utf-8") in guide_res.data
     assert b"SQL Injection" in guide_res.data
     assert b"Cross-Site Scripting" in guide_res.data
 
