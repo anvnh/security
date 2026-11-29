@@ -16,6 +16,7 @@
             <nav class="lab-nav-actions">
                 <form action="{{ url_for('lab.reset_laboratory') }}" method="POST" class="inline-form"
                     onsubmit="return confirm('Reset all laboratory data back to initial seed state?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit" class="btn btn-danger btn-sm">Reset Lab State</button>
                 </form>
                 <a href="{{ blog_url('/') }}" target="_blank" class="lab-nav-btn">
@@ -26,6 +27,7 @@
                 </a>
                 <!-- Security Mode Switcher for Presenter -->
                 <form action="{{ url_for('security_mode.toggle') }}" method="POST" class="inline-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="mode" value="{{ 'vulnerable' if is_secure else 'secure' }}">
                     <button type="submit" class="lab-mode-pill {{ 'mode-secure' if is_secure else 'mode-vuln' }}"
                         title="Click to toggle security mode globally">
@@ -56,8 +58,8 @@
                     <p class="lab-description">
                         Reference manual for instructors and presenters. Use this guide to walk through reproducible
                         demonstrations of the SQL Injection Full Attack Chain (Reconnaissance to Account Takeover),
-                        Stored Cross-Site Scripting (In-Session Phishing), and Reflected Cross-Site Scripting
-                        (Silent Action Hijacking).
+                        Stored Cross-Site Scripting (In-Session Phishing), Reflected Cross-Site Scripting
+                        (Silent Action Hijacking), and Cross-Site Request Forgery (Forced Profile Change).
                     </p>
                 </div>
             </header>
@@ -66,6 +68,7 @@
                 <a href="#sqli" class="toc-badge">1. SQL Injection (Full Attack Chain)</a>
                 <a href="#xss" class="toc-badge">2. Stored Cross-Site Scripting (XSS)</a>
                 <a href="#rxss" class="toc-badge">3. Reflected XSS (Silent Action Hijacking)</a>
+                <a href="#csrf" class="toc-badge">4. Cross-Site Request Forgery (CSRF)</a>
             </nav>
 
             <!-- 1. SQL Injection Full Attack Chain -->
@@ -350,6 +353,69 @@
                         <strong>Source Code Reference:</strong> <code>app/templates/blog/index.html</code> (line 30-42),
                         <code>app/routes/blog.py:index()</code>, <code>app/routes/blog.py:add_comment()</code> &amp;
                         <code>app/config.py:Config.SESSION_COOKIE_HTTPONLY</code>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. Cross-Site Request Forgery -->
+            <section class="lab-card" id="csrf">
+                <div class="lab-card-header">
+                    <span class="vulnerability-tag">CWE-352</span>
+                    <h2>4. Cross-Site Request Forgery (CSRF) — Forced Profile Change</h2>
+                </div>
+                <div class="lab-card-body">
+                    <p><strong>Description &amp; Root Cause:</strong> CSRF abuses a browser's automatic cookie
+                        behavior. When a signed-in victim visits an attacker's page, the browser can submit a
+                        state-changing form to the target site with the victim's session cookie. The target cannot
+                        distinguish the forged form from a legitimate one when it relies on the cookie alone.</p>
+                    <p><strong>Target Feature:</strong> Profile bio update at
+                        <a href="{{ blog_url('/profile') }}" target="_blank"><code>:5000/profile</code></a>.
+                        The attacker page is a local simulation at
+                        <a href="{{ url_for('lab.csrf_attacker') }}" target="_blank"><code>/lab/csrf-attacker</code></a>.
+                    </p>
+                    <p><strong>Prerequisites:</strong> Keep the victim signed in to the blog (for example,
+                        <code>alice / alice123</code>), then select Vulnerable Mode. Open the attacker simulation in
+                        another tab. This lab uses localhost ports only and synthetic data.</p>
+
+                    <h3>Demonstration Steps</h3>
+                    <ol>
+                        <li>Sign in as <code>alice</code> on the target blog and open <code>/profile</code>.</li>
+                        <li>Switch the laboratory to <strong>Vulnerable Mode</strong>.</li>
+                        <li>Open the <a href="{{ url_for('lab.csrf_attacker') }}" target="_blank">CSRF attacker page</a>
+                            and submit the forged form.</li>
+                        <li>Return to the profile and refresh. The bio has changed even though Alice never submitted
+                            the profile form.</li>
+                        <li>Switch back to <strong>Secure Mode</strong>, restore the profile if needed, and submit the
+                            same forged form again. The server returns HTTP <code>403</code> and the bio is unchanged.</li>
+                    </ol>
+
+                    <div class="copy-box">
+                        <label>Forged request body (intentionally missing <code>csrf_token</code>):</label>
+                        <div class="copy-input-row">
+                            <input type="text" readonly value="bio=Profile changed by a forged cross-site request"
+                                class="copy-field" id="payload-csrf-bio">
+                            <button type="button" class="btn btn-secondary btn-copy"
+                                data-target="payload-csrf-bio">Copy</button>
+                        </div>
+                    </div>
+
+                    <h4>Expected Behavior &amp; Countermeasure Comparison</h4>
+                    <p><strong>Vulnerable Mode:</strong> <code>POST /profile/update</code> accepts the browser's
+                        session cookie as its only proof of intent, so the forged form changes the victim's bio.</p>
+                    <p><strong>Secure Mode:</strong> the legitimate profile form includes a random token stored in the
+                        Flask session. The server compares the submitted token with a constant-time comparison. The
+                        attacker page cannot read the target page's token, so its request is rejected with
+                        <code>403</code>.</p>
+                    <p><strong>Important limitation:</strong> CSRF tokens prove that a request came through a page that
+                        could read the target session token; they do not replace authentication, authorization, input
+                        validation, or XSS defenses. SameSite cookies, Origin/Referer validation, and re-authentication
+                        can provide defense in depth.</p>
+
+                    <div class="source-ref">
+                        <strong>Source Code Reference:</strong> <code>app/security.py:get_csrf_token()</code> and
+                        <code>is_valid_csrf_request()</code>, <code>app/routes/auth.py:update_profile()</code>,
+                        <code>app/templates/auth/profile.html</code>, and
+                        <code>app/templates/lab/csrf_attacker.html</code>
                     </div>
                 </div>
             </section>

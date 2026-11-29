@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSRF Attacker Simulation — Web Security Laboratory</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/lab.css') }}">
+</head>
+
+<body class="lab-body">
+    <main class="container main-content lab-main-content">
+        <section class="lab-card csrf-attacker-card">
+            <div class="lab-card-header">
+                <span class="vulnerability-tag">SIMULATION</span>
+                <h1>CSRF Attacker Page</h1>
+            </div>
+            <div class="lab-card-body">
+                <p>This page represents a site controlled by an attacker. It is hosted by the lab server on
+                    <code>:5001</code>, while the target blog runs on <code>:5000</code>.</p>
+                <p>If the victim is signed in to the target blog, the browser automatically attaches the target
+                    session cookie when this form is submitted. The form deliberately contains no CSRF token.</p>
+
+                <div class="alert alert-warning">
+                    <strong>Safety:</strong> This form targets only the local synthetic laboratory account. Do not
+                    adapt it to target external websites or real users.
+                </div>
+
+                <form action="{{ blog_url('/profile/update') }}" method="POST" target="csrf-result"
+                    class="profile-form csrf-forged-form">
+                    <input type="hidden" name="bio" value="Profile changed by a forged cross-site request">
+                    <button type="submit" class="btn btn-danger">Submit Forged Profile Update</button>
+                </form>
+
+                <p class="form-hint">The result opens in the frame below. Vulnerable Mode should return a redirect
+                    after changing the bio; Secure Mode should return HTTP 403.</p>
+                <iframe name="csrf-result" title="Forged request result" class="csrf-result-frame"></iframe>
+
+                <p><a href="{{ url_for('lab.guide') }}">← Back to the demonstration guide</a></p>
+            </div>
+        </section>
+    </main>
+</body>
+
+</html>

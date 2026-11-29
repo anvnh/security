@@ -11,6 +11,7 @@ from flask import (
     jsonify,
 )
 from app.db import reset_db, get_db
+from app.security import is_valid_csrf_request
 
 lab_bp = Blueprint("lab", __name__)
 
@@ -39,6 +40,12 @@ def attacker_panel():
         "SELECT * FROM captured_credentials ORDER BY created_at DESC"
     ).fetchall()
     return render_template("lab/attacker.html", logs=logs)
+
+
+@lab_bp.route("/lab/csrf-attacker")
+def csrf_attacker():
+    """Render a local attacker page that submits a cross-origin forged form."""
+    return render_template("lab/csrf_attacker.html")
 
 
 @lab_bp.route("/lab/api/captured-credentials", methods=["GET", "POST", "OPTIONS"])
@@ -88,6 +95,9 @@ def captured_credentials():
 @lab_bp.route("/lab/api/captured-credentials/clear", methods=["POST"])
 def clear_captured_credentials():
     """Clear all captured logs from the demonstration listener."""
+    if not current_app.testing and not is_valid_csrf_request():
+        return jsonify({"status": "error", "message": "CSRF validation failed"}), 403
+
     db = get_db()
     db.execute("DELETE FROM captured_credentials")
     db.commit()
@@ -100,6 +110,9 @@ def clear_captured_credentials():
 @lab_bp.route("/lab/reset", methods=["POST"])
 def reset_laboratory():
     """Reset the database to initial demonstration state."""
+    if not current_app.testing and not is_valid_csrf_request():
+        return "CSRF validation failed. Refresh the lab guide and try again.", 403
+
     reset_db(current_app.config["DATABASE"])
     flash(
         "Laboratory database has been reset to its initial demonstration state.",

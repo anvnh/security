@@ -59,6 +59,7 @@
                     <button type="button" id="refreshBtn" class="btn btn-secondary btn-sm">Poll Now</button>
                     <form action="{{ url_for('lab.clear_captured_credentials') }}" method="POST" class="inline-form"
                         id="clearForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                         <button type="submit" class="btn btn-danger btn-sm"
                             onclick="return confirm('Clear all harvested credentials?');">
                             Clear Harvested Data

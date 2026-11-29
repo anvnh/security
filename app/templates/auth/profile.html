@@ -13,6 +13,26 @@
         </div>
     </header>
 
+    <section class="profile-section profile-edit-section">
+        <h2>Profile settings</h2>
+        <p class="subtitle">Update the short bio shown on your public profile.</p>
+        <form action="{{ url_for('auth.update_profile') }}" method="POST" class="profile-form">
+            {% if is_secure %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            {% endif %}
+            <div class="form-group">
+                <label for="bio">Bio</label>
+                <textarea id="bio" name="bio" rows="4" maxlength="500" class="form-control"
+                    required>{{ user.bio }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Save profile</button>
+            <small class="form-hint">
+                {% if is_secure %}Secure Mode: a session-bound CSRF token is required.{% else %}Vulnerable Mode:
+                CSRF validation is intentionally disabled for this demonstration.{% endif %}
+            </small>
+        </form>
+    </section>
+
     <div class="profile-section">
         <h2>Stories ({{ posts|length }})</h2>
         {% if posts %}

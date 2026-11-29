@@ -6,6 +6,7 @@ A minimal blog-style web application built to demonstrate common web security vu
   - Phase 1: Data Exfiltration via Search (`/?q=`)
   - Phase 2: Authentication Bypass via Login (`/login`)
 - **Stored Cross-Site Scripting (XSS)**: Unescaped user-controlled content vs Context-aware output encoding
+- **Cross-Site Request Forgery (CSRF)**: Cookie-only state change vs session-bound synchronizer token
 
 ---
 
@@ -32,10 +33,10 @@ security/
 │   ├── schema.sql           # Database schema definition
 │   ├── seed.sql             # Predictable demonstration seed data (8 users)
 │   ├── routes/
-│   │   ├── auth.py          # Register, login (SQLi Auth Bypass target), logout
+│   │   ├── auth.py          # Register, login, profile update (CSRF target), logout
 │   │   ├── blog.py          # Post list, search (SQLi Data Exfiltration target), comments (XSS target)
 │   │   ├── security_mode.py # Security mode toggle endpoint
-│   │   └── lab.py           # Demonstration guide (/lab/guide) and reset endpoint
+│   │   └── lab.py           # Guides, attacker simulations, and reset endpoint
 │   ├── static/
 │   │   ├── css/
 │   │   │   ├── style.css    # Minimal GitHub-dark inspired theme
@@ -48,11 +49,16 @@ security/
 │       ├── auth/            # Sign in and registration templates
 │       ├── blog/            # Feed, search, and post detail templates
 │       └── lab/
-│           └── guide.html   # Presenter demonstration guide
+│           ├── guide.html           # Presenter demonstration guide
+│           └── csrf_attacker.html   # Local forged-form simulation
 ├── tests/                   # Pytest test suite (100% vulnerability coverage)
 ├── requirements.txt         # Pinned production dependencies
 ├── run.py                   # Application launch script (binds to 127.0.0.1)
 ├── init_db.py               # Cross-platform database initialization and reset script
+├── CSRF_THEORY.md           # Vietnamese CSRF theory reference
+├── CSRF_DEMO_GUIDE.md       # Vietnamese CSRF setup and presentation guide
+├── CSRF_PRESENTATION_SCRIPT.md # Vietnamese knowledge-focused presentation script
+├── CSRF_CORE_PRESENTATION_SCRIPT.md # Focused deep-dive presentation script
 └── README.md                # Project documentation and setup instructions
 ```
 
@@ -114,6 +120,7 @@ The application runs two local servers simultaneously:
 - **User Blog (`http://127.0.0.1:5000/`)**: Clean user-facing blog without lab controls or security toggle UI.
 - **Lab Guide (`http://127.0.0.1:5001/lab/guide`)**: Presenter demonstration guide with the global security mode toggle and lab reset control.
 - **Attacker C2 Panel (`http://127.0.0.1:5001/lab/attacker`)**: Simulated credential harvesting listener (cannot toggle security mode).
+- **CSRF Attacker Simulation (`http://127.0.0.1:5001/lab/csrf-attacker`)**: Local forged profile form for the CSRF demonstration.
 
 ---
 
@@ -163,3 +170,8 @@ Run pytest to verify vulnerabilities and defenses across both security modes:
 ```bash
 pytest
 ```
+
+CSRF-specific theory and presenter instructions are available in
+[`CSRF_THEORY.md`](CSRF_THEORY.md), [`CSRF_DEMO_GUIDE.md`](CSRF_DEMO_GUIDE.md),
+[`CSRF_PRESENTATION_SCRIPT.md`](CSRF_PRESENTATION_SCRIPT.md), and the focused
+[`CSRF_CORE_PRESENTATION_SCRIPT.md`](CSRF_CORE_PRESENTATION_SCRIPT.md).
