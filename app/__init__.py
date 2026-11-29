@@ -5,6 +5,7 @@ from app.config import Config, TestConfig
 from app.db import init_app as init_db_app, get_db
 from app.security import (
     get_security_mode,
+    get_csrf_token,
     MODE_SECURE,
 )
 
@@ -61,6 +62,7 @@ def create_app(test_config=None, role="full"):
             "current_user": current_user,
             "security_mode": mode,
             "is_secure": (mode == MODE_SECURE),
+            "csrf_token": get_csrf_token(),
             "app_role": role,
             "blog_url": blog_url,
             "lab_url": lab_url,

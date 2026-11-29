@@ -18,6 +18,7 @@ from app.security import (
     login_user,
     logout_user,
     is_secure_mode,
+    is_valid_csrf_request,
 )
 
 auth_bp = Blueprint("auth", __name__)
@@ -163,3 +164,29 @@ def profile():
         posts=posts,
         comments=comments,
     )
+
+
+@auth_bp.route("/profile/update", methods=["POST"])
+def update_profile():
+    """Update the current user's profile, demonstrating CSRF protection."""
+    user_id = session.get("user_id")
+    if not user_id:
+        flash("Please sign in to update your profile.", "warning")
+        return redirect(url_for("auth.login", next=url_for("auth.profile")))
+
+    if is_secure_mode() and not is_valid_csrf_request():
+        return (
+            "CSRF validation failed. The request did not contain a valid session token.",
+            403,
+        )
+
+    bio = request.form.get("bio", "").strip()
+    if len(bio) > 500:
+        flash("Your bio must be 500 characters or fewer.", "danger")
+        return redirect(url_for("auth.profile"))
+
+    db = get_db()
+    db.execute("UPDATE users SET bio = ? WHERE id = ?", (bio, user_id))
+    db.commit()
+    flash("Profile updated successfully.", "success")
+    return redirect(url_for("auth.profile"))
