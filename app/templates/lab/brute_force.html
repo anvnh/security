@@ -1,0 +1,79 @@
+            <section class="lab-card" id="brute-force-lab"
+                data-check-url="{{ url_for('lab.login_checks') }}"
+                data-control-url="{{ url_for('lab.login_checks_control') }}"
+                data-secure="{{ 'true' if is_secure else 'false' }}"
+                data-limit="{{ login_failure_limit }}"
+                data-window="{{ login_window_seconds }}">
+                <div class="lab-card-header">
+                    <h1>Brute Force Laboratory</h1>
+                    <span id="brute-mode" class="lab-mode-pill {{ 'mode-secure' if is_secure else 'mode-vuln' }}">
+                        {{ 'Secure Mode' if is_secure else 'Vulnerable Mode' }}
+                    </span>
+                </div>
+                <div class="lab-card-body">
+                    <p>Run fixed login checks on a disposable SQLite database.
+                        The suite checks a known valid credential, repeats one known invalid
+                        credential, then checks the valid credential again.
+                        Change Security Mode in the
+                        <a href="{{ url_for('lab.guide', _anchor='brute-force') }}">Lab Guide</a>
+                        before starting another run.</p>
+                    <p>To try the browser sign-in separately, open
+                        <a href="{{ blog_url('/login') }}" target="_blank" rel="noopener">Blog Sign In</a>
+                        and enter the seeded demo credentials <code>alice</code> / <code>alice123</code>.</p>
+
+                    <label for="brute-scenario">Fixed test scenario</label>
+                    <select class="form-control" id="brute-scenario">
+                        <option value="standard">Mode comparison (Vulnerable or Secure)</option>
+                        <option value="temporary">Temporary lockout and expiry (Secure)</option>
+                        <option value="extended">Extended account lockout and expiry (Secure)</option>
+                    </select>
+                    <p>The expiry scenarios advance an isolated test clock. Processing time is measured separately.</p>
+
+                    <div class="c2-toolbar">
+                        <div class="c2-actions">
+                            <button type="button" class="btn btn-primary btn-sm" id="brute-start">Start</button>
+                            <button type="button" class="btn btn-secondary btn-sm" id="brute-stop" disabled>Stop</button>
+                            <button type="button" class="btn btn-secondary btn-sm" id="brute-reset">Reset</button>
+                        </div>
+                    </div>
+
+                    <dl class="brute-metrics">
+                        <div class="c2-stat-box"><dt>Attempts</dt><dd id="brute-attempts">0</dd></div>
+                        <div class="c2-stat-box"><dt>Failed Attempts</dt><dd id="brute-failed">0</dd></div>
+                        <div class="c2-stat-box"><dt>Blocked</dt><dd id="brute-blocked">0</dd></div>
+                        <div class="c2-stat-box"><dt>Backend processing time</dt><dd id="brute-elapsed">0 ms</dd></div>
+                    </dl>
+                    <p><strong>Result</strong> <span id="brute-result" role="status">Ready.</span></p>
+                    <dl class="brute-metrics" id="brute-policy">
+                        <div class="c2-stat-box"><dt>Failure Threshold</dt><dd data-field="failure_threshold">&mdash;</dd></div>
+                        <div class="c2-stat-box"><dt>Authentication Status</dt><dd data-field="outcome">&mdash;</dd></div>
+                        <div class="c2-stat-box"><dt>Lockout Type</dt><dd data-field="lock">&mdash;</dd></div>
+                        <div class="c2-stat-box"><dt>HTTP Status</dt><dd data-field="status">&mdash;</dd></div>
+                        <div class="c2-stat-box"><dt>Retry-After</dt><dd data-field="retry_after">&mdash;</dd></div>
+                        <div class="c2-stat-box"><dt>Lock Time Remaining</dt><dd data-field="lock_remaining">&mdash;</dd></div>
+                    </dl>
+                    <h2>Login Check Log</h2>
+                    <ol id="brute-log" role="log" aria-label="Login checks"></ol>
+
+                    <h2>Security Mode Comparison</h2>
+                    <p>Run the checks in both modes to compare the latest completed runs.</p>
+                    <table class="guide-steps-table" id="brute-comparison">
+                        <thead>
+                            <tr>
+                                <th scope="col">Mode</th>
+                                <th scope="col">Attempts</th>
+                                <th scope="col">Failed</th>
+                                <th scope="col">Blocked</th>
+                                <th scope="col">Final HTTP status</th>
+                                <th scope="col">Backend time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr data-mode="vulnerable"><th scope="row">Vulnerable</th>
+                                <td colspan="5">No completed run.</td></tr>
+                            <tr data-mode="secure"><th scope="row">Secure</th>
+                                <td colspan="5">No completed run.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>

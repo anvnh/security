@@ -1,0 +1,81 @@
+{% extends "auth/base_auth.html" %}
+
+{% block title %}Sign In — Bblog{% endblock %}
+
+{% block content %}
+<div class="auth-card-container">
+    <div class="card auth-card">
+        <h2>Sign In</h2>
+        <p class="subtitle">Enter your account credentials to read full articles and join the discussion.</p>
+
+        {% if login_lock %}
+        <div class="alert alert-warning" role="status">
+            <strong>{{ 'Extended account lockout' if login_lock.kind == 'extended' else 'Temporary lockout' }}</strong>
+            <p data-login-lock>Try again in <span data-seconds="{{ login_lock.retry_after }}">{{ login_lock.retry_after }}</span> seconds.</p>
+            {% if login_lock.kind == 'extended' %}
+            <p>Contact the lab operator for account recovery.</p>
+            {% endif %}
+        </div>
+        <script src="{{ url_for('static', filename='js/login-lock.js') }}" defer></script>
+        {% endif %}
+
+        <form action="{{ url_for('auth.login') }}" method="POST" class="auth-form">
+            {% if next_url %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            {% endif %}
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" class="form-control">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" class="form-control">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+        </form>
+
+        {% if show_login_monitor %}
+        <section class="auth-footer login-monitor" id="login-monitor" hidden
+            data-url="{{ url_for('auth.login_monitor') }}"
+            data-previous-run="{{ previous_monitor_run | default('') }}"
+            aria-labelledby="login-monitor-title">
+            <div class="login-monitor-header">
+                <h3 id="login-monitor-title">Live Authentication Monitor</h3>
+                <span class="login-monitor-phase" data-phase role="status"></span>
+            </div>
+            <p class="login-monitor-note">Isolated Lab Check uses a separate test session.</p>
+            <dl class="login-monitor-grid">
+                {% for key, label in [
+                    ('mode', 'Security Mode'),
+                    ('failure_threshold', 'Failure Threshold'),
+                    ('outcome', 'Authentication Status'),
+                    ('status', 'HTTP Status'),
+                    ('failures', 'Failed Attempts'),
+                    ('blocked', 'Blocked Requests'),
+                    ('elapsed_ms', 'Processing Time'),
+                    ('lock', 'Lockout Type'),
+                    ('retry_after', 'Retry-After'),
+                    ('lock_remaining', 'Lock Time Remaining')
+                ] %}
+                <div>
+                    <dt>{{ label }}</dt>
+                    <dd data-field="{{ key }}">&mdash;</dd>
+                </div>
+                {% endfor %}
+            </dl>
+            <p class="login-monitor-note" data-last-block hidden></p>
+            <p class="login-monitor-note login-monitor-conclusion" data-conclusion></p>
+        </section>
+        <script src="{{ url_for('static', filename='js/login-monitor.js') }}" defer></script>
+        {% endif %}
+
+        <div class="auth-footer">
+            <p>Don't have an account? <a
+                    href="{{ url_for('auth.register', next=next_url) if next_url else url_for('auth.register') }}">Register
+                    here</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
