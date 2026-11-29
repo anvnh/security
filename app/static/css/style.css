@@ -633,6 +633,11 @@ h2 {
     background-color: #ffffff;
 }
 
+.search-results-label {
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+}
+
 .error-leak-box {
     margin-top: 14px;
     font-family: var(--font-mono);
@@ -647,8 +652,10 @@ h2 {
 }
 
 .post-card {
+    min-width: 0;
     padding: 28px 0;
     border-bottom: 1px solid var(--border-muted);
+    overflow-wrap: anywhere;
 }
 
 .post-card:first-child {
@@ -734,6 +741,7 @@ h2 {
     padding: 48px 0;
     text-align: center;
     color: var(--text-secondary);
+    overflow-wrap: anywhere;
 }
 
 /* Single Post & Medium Editorial Reading Column */
