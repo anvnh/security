@@ -12,6 +12,7 @@ from flask import (
     request,
     jsonify,
 )
+from app import browser_demo
 from app.db import reset_db, get_db
 from app.login_demo_events import (
     begin_run,
@@ -19,8 +20,9 @@ from app.login_demo_events import (
     comparison,
     finish_run,
     is_loopback_request,
+    set_paused,
 )
-from app.login_limits import FAILURE_LIMIT, TEMPORARY_LOCK_SECONDS, WINDOW_SECONDS
+from app.login_limits import EXTENDED_FAILURE_LIMIT, FAILURE_LIMIT, WINDOW_SECONDS
 from app.security import MODE_SECURE, get_security_mode
 
 lab_bp = Blueprint("lab", __name__)
@@ -39,18 +41,73 @@ def add_cors_headers(response):
 @lab_bp.route("/lab/guide")
 def guide():
     """Presenter demonstration guide detailing root causes, test steps, and defenses."""
-    return render_template(
-        "lab/guide.html",
-        login_failure_limit=FAILURE_LIMIT,
-        login_window_seconds=WINDOW_SECONDS,
-        temporary_lock_seconds=TEMPORARY_LOCK_SECONDS,
-    )
+    return render_template("lab/guide.html")
 
 
 def require_loopback():
     """Restrict the login check interface to local connections."""
     if not is_loopback_request():
         abort(403)
+
+
+@lab_bp.get("/lab/attacker/browser-checks")
+def browser_check_comparison():
+    require_loopback()
+    return jsonify(browser_demo.browser_comparison())
+
+
+@lab_bp.get("/lab/attacker/browser-checks/state")
+def browser_checks_state():
+    require_loopback()
+    return jsonify(state=browser_demo.browser_state())
+
+
+@lab_bp.post("/lab/attacker/browser-checks")
+def browser_checks():
+    require_loopback()
+    if request.headers.get("X-Lab-Check") != "1" or request.get_data():
+        abort(400)
+    if set(request.args) - {"scenario"} or len(request.args.getlist("scenario")) > 1:
+        abort(400)
+    scenario = request.args.get("scenario", "standard")
+    if scenario not in {"standard", "extended"}:
+        abort(400)
+    mode = get_security_mode()
+    if (scenario, mode) not in browser_demo.TESTS:
+        return jsonify(error="Extended Account Lockout requires Secure Mode."), 409
+
+    try:
+        run = browser_demo.start_run(scenario, mode)
+    except browser_demo.DemoPortBusy as error:
+        return jsonify(error=str(error)), 409
+    except TimeoutError as error:
+        return jsonify(error=str(error), state="Cleaning Up"), 409
+    except OSError:
+        return jsonify(error="The local pytest process could not start."), 503
+    if run is None:
+        return jsonify(error="A browser demonstration is still running."), 409
+
+    return Response(
+        run.events(), mimetype="application/x-ndjson",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@lab_bp.post("/lab/attacker/browser-checks/control")
+def browser_checks_control():
+    require_loopback()
+    action = request.form.get("action")
+    if request.headers.get("X-Lab-Check") != "1" or action not in {"stop", "reset"}:
+        abort(400)
+    try:
+        stopped = browser_demo.control_run(
+            reset=action == "reset", run_id=request.form.get("run_id")
+        )
+    except TimeoutError as error:
+        return jsonify(error=str(error), state="Cleaning Up"), 409
+    if not stopped:
+        return jsonify(error="This browser demonstration has been replaced."), 409
+    return "", 204
 
 
 @lab_bp.get("/lab/attacker/login-checks")
@@ -73,16 +130,17 @@ def login_checks():
 
     mode = get_security_mode()
     scenario = request.args.get("scenario", "standard")
-    if scenario not in {"standard", "temporary", "extended"}:
+    if scenario not in {"standard", "extended"}:
         abort(400)
     if scenario != "standard" and mode != MODE_SECURE:
         abort(409)
     database = current_app.config["DATABASE"]
     token = begin_run(database, mode)
+    delay = 0 if current_app.testing else 0.65
 
     def run_checks():
         try:
-            yield from stream_login_checks(mode, database, token, scenario)
+            yield from stream_login_checks(mode, database, token, scenario, delay)
         finally:
             finish_run(database, token)
 
@@ -100,9 +158,11 @@ def login_checks_control():
     if request.headers.get("X-Lab-Check") != "1":
         abort(400)
     action = request.form.get("action")
-    if action not in {"stop", "reset"}:
+    if action not in {"stop", "reset", "pause", "resume"}:
         abort(400)
     database = current_app.config["DATABASE"]
+    if action in {"pause", "resume"}:
+        return ("", 204) if set_paused(database, action == "pause") else ("", 409)
     if action == "reset":
         clear_results(database)
     else:
@@ -120,6 +180,7 @@ def attacker_panel():
             brute_force=True,
             login_failure_limit=FAILURE_LIMIT,
             login_window_seconds=WINDOW_SECONDS,
+            extended_failure_limit=EXTENDED_FAILURE_LIMIT,
         )
 
     db = get_db()

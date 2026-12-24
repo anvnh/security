@@ -1,0 +1,10 @@
+        <div class="alert alert-warning" role="status"{% if demo_lock %} aria-label="Isolated demo lockout"{% endif %}>
+            <strong>{{ 'Extended account lockout' if login_lock.kind == 'extended' else 'Temporary lockout' }}</strong>
+            <p data-login-lock data-unlock-at="{{ login_lock.unlock_at }}"
+                data-observed-at="{{ login_lock.observed_at }}">
+                Try again in <span data-seconds="{{ login_lock.retry_after }}">{{ login_lock.retry_after }}</span> seconds.
+            </p>
+            {% if login_lock.kind == 'extended' and not demo_lock %}
+            <p>Contact the lab operator for account recovery.</p>
+            {% endif %}
+        </div>

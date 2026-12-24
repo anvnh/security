@@ -1,7 +1,8 @@
 """Track fixed local login checks and their latest results."""
 
 from ipaddress import ip_address
-from threading import Lock
+from threading import Condition
+from time import monotonic
 from uuid import uuid4
 
 from flask import request
@@ -9,7 +10,7 @@ from flask import request
 _runs = {}
 _latest = {}
 _completed = {}
-_lock = Lock()
+_lock = Condition()
 
 
 def is_loopback_request():
@@ -21,14 +22,38 @@ def begin_run(database, mode):
     with _lock:
         _runs[database] = token
         _latest[database] = {
-            "id": token, "mode": mode, "phase": "running", "check": None,
+            "id": token, "mode": mode, "phase": "running", "check": None, "events": [],
         }
+        _lock.notify_all()
     return token
 
 
-def is_active(database, token):
+def await_check(database, token, delay):
+    """Wait before the next fixed check and honor pause or cancellation."""
     with _lock:
-        return _runs.get(database) == token
+        deadline = monotonic() + delay
+        while _runs.get(database) == token:
+            if _latest[database]["phase"] == "paused":
+                _lock.wait()
+                deadline = monotonic() + delay
+            else:
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    return True
+                _lock.wait(remaining)
+        return False
+
+
+def set_paused(database, paused):
+    with _lock:
+        if database not in _runs:
+            return False
+        run = _latest[database]
+        if run["phase"] not in {"running", "paused"}:
+            return False
+        _latest[database] = {**run, "phase": "paused" if paused else "running"}
+        _lock.notify_all()
+        return True
 
 
 def finish_run(database, token=None):
@@ -38,7 +63,8 @@ def finish_run(database, token=None):
             return
         _runs.pop(database)
         run = _latest[database]
-        if run["phase"] == "running":
+        _lock.notify_all()
+        if run["phase"] in {"running", "paused"}:
             _latest[database] = {**run, "phase": "stopped"}
 
 
@@ -48,8 +74,9 @@ def publish_check(database, token, check, completed=False):
             return False
         _latest[database] = {
             **_latest[database],
-            "phase": "completed" if completed else "running",
+            "phase": "completed" if completed else _latest[database]["phase"],
             "check": check,
+            "events": [*_latest[database]["events"], check],
         }
         if check["status"] == 429:
             _latest[database]["last_block"] = check
@@ -73,3 +100,4 @@ def clear_results(database):
         _runs.pop(database, None)
         _latest.pop(database, None)
         _completed.pop(database, None)
+        _lock.notify_all()

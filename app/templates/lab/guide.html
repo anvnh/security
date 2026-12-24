@@ -368,67 +368,16 @@
                         of online password checks.</p>
                     <p><strong>Target Feature:</strong> Blog sign-in &mdash;
                         <a href="{{ blog_url('/login') }}" target="_blank" rel="noopener"><code>/login</code></a>.
-                        The browser model below uses synthetic outcomes without submitting login requests.</p>
-                    <p><strong>Prerequisites:</strong> Open this guide on the local lab server.
-                        Each model run starts with an empty failure window and uses five incorrect
-                        outcomes followed by one correct outcome, one virtual second apart.</p>
-
+                        Start Attack opens the original login page in the dedicated Playwright browser.</p>
                     <h3>Demonstration Steps</h3>
                     <ol>
-                        <li>Use the top-bar switch to select <strong>Vulnerable Mode</strong>.</li>
-                        <li>Click <strong>Run Login Model</strong> and note the number of checks,
-                            virtual elapsed time, and final outcome.</li>
-                        <li>Switch to <strong>Secure Mode</strong>, run the model again,
-                            and compare the final outcome and retry time.</li>
+                        <li>Open <a href="{{ url_for('lab.attacker_panel', tab='brute-force') }}">Hacker Simulator</a>.</li>
+                        <li>In Vulnerable Mode, select <strong>Brute Force Attack</strong> and press <strong>Start Attack</strong>.</li>
+                        <li>Switch to Secure Mode and repeat the comparison. Use the extended scenario to
+                            show the active 24-hour lockout.</li>
                     </ol>
-
-                    <h3>Interactive Simulation</h3>
-                    <p>Keep <a href="{{ blog_url('/login') }}"><code>/login</code></a> open to watch
-                        <strong>Live Authentication Monitor</strong> for isolated checks. After completing a run in each mode, compare
-                        the measured results in the Attacker Panel's <strong>Security Mode Comparison</strong> table.</p>
-                    <p>Open <a href="{{ url_for('lab.attacker_panel', tab='brute-force') }}">Brute Force Laboratory</a>
-                        and click <strong>Start</strong> to run fixed regression checks through the actual
-                        Flask login route on a disposable SQLite database. The first request verifies a known
-                        valid credential (HTTP 302), five known-invalid requests return HTTP 401, and the final
-                        valid request returns HTTP 429 with <code>Retry-After</code> in Secure Mode or HTTP 302
-                        in Vulnerable Mode. The log shows measured backend time and stored failures.
-                        <strong>Stop</strong> stops the remaining checks and keeps received results.
-                        <strong>Reset</strong> clears the panel. Start again after switching modes to compare
-                        fresh runs. The quick model below uses virtual time.</p>
-                    <button type="button" class="btn btn-secondary btn-sm" id="run-login-model"
-                        data-secure="{{ 'true' if is_secure else 'false' }}"
-                        data-limit="{{ login_failure_limit }}"
-                        data-window="{{ login_window_seconds }}"
-                        data-lock-seconds="{{ temporary_lock_seconds }}">Run Login Model</button>
-                    <p id="login-model-result" role="status"></p>
-
-                    <h4>Expected Behavior &amp; Countermeasure Comparison</h4>
-                    <table class="guide-steps-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Metric</th>
-                                <th scope="col">Vulnerable Mode</th>
-                                <th scope="col">Secure Mode</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <th scope="row">Submissions checked</th>
-                                <td>6 of 6</td>
-                                <td>5 of 6</td>
-                            </tr>
-                            <tr>
-                                <th scope="row">Virtual elapsed time</th>
-                                <td>5 seconds</td>
-                                <td>5 seconds</td>
-                            </tr>
-                            <tr>
-                                <th scope="row">Sixth submission</th>
-                                <td>Accepted</td>
-                                <td>Blocked, with 59 virtual seconds until retry</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <p><strong>Stop</strong> retains the results and <strong>Reset</strong> clears them.
+                        The pytest process cannot be paused.</p>
 
                     <p><strong>Secure Mode:</strong> Five failures within 60 seconds start a full
                         60-second lock at the fifth failure. Ten consecutive failures on an existing
@@ -440,20 +389,20 @@
                         identity and run <code>python -m flask --app run:app unlock-account USERNAME</code>.
                         Account-level lockouts can still deny service to a known user.</p>
                     <p><strong>Fixed scenarios:</strong> In the Attacker Panel, select
-                        <strong>Mode comparison</strong> in Vulnerable Mode to see the valid control
-                        accepted after repeated failures. In Secure Mode, select
-                        <strong>Temporary lockout and expiry</strong> or
-                        <strong>Extended account lockout and expiry</strong>. The isolated test
-                        clock jumps to one second before expiry and then to the expiry boundary.
+                        <strong>Brute Force Attack</strong> in Vulnerable Mode to see the valid control
+                        accepted after repeated failures. The browser test confirms the account on the protected profile page.
+                        In Secure Mode, the same scenario shows the temporary lock. Select
+                        <strong>Extended Account Lockout</strong> to verify the response before
+                        the simulated 24-hour expiry boundary. Both secure presentations end on the locked login page.
                         Compare <strong>Rate Limited</strong> with <strong>Account Locked</strong>.
-                        The monitor keeps the last HTTP 429 observation alongside the final result.
+                        The Hacker Simulator keeps the full event log.
                         Displayed lock time is the server's value at the indicated test-clock step.</p>
                     <p><strong>Reset:</strong> Reset Lab State clears stored locks and failures
                         and restores the demo data.</p>
 
                     <div class="source-ref">
                         <strong>Source Code Reference:</strong> <code>app/routes/auth.py:login()</code>,
-                        <code>app/login_limits.py</code> &amp; <code>app/static/js/login-model.js</code>
+                        <code>app/login_limits.py</code> &amp; <code>app/login_checks.py</code>
                     </div>
                 </div>
             </section>

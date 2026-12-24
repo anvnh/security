@@ -1,11 +1,9 @@
 """Authentication routes demonstrating SQL Injection Authentication Bypass via UNION."""
 
-from time import perf_counter
 from urllib.parse import urlparse
 from flask import (
     Blueprint,
     abort,
-    after_this_request,
     current_app,
     jsonify,
     render_template,
@@ -26,6 +24,8 @@ from app.security import (
 )
 
 auth_bp = Blueprint("auth", __name__)
+INVALID_CREDENTIALS = "Invalid username or password."
+LOGIN_LOCKED = "Too many failed login attempts."
 
 
 def _get_safe_next_url(target: str | None) -> str | None:
@@ -80,21 +80,39 @@ def register():
     return render_template("auth/register.html", next_url=next_url)
 
 
-def _monitor_enabled():
+def _demo_alerts_enabled():
     return is_loopback_request() and current_app.config.get(
-        "LOGIN_MONITOR_ENABLED", True
+        "LOGIN_DEMO_ALERTS_ENABLED", True
     )
 
 
-@auth_bp.get("/login/monitor")
-def login_monitor():
-    """Return separate browser and isolated test observations for localhost."""
-    if not _monitor_enabled():
+@auth_bp.get("/login/demo-alerts")
+def login_demo_alerts():
+    """Return presentation notifications from the isolated fixture."""
+    if not _demo_alerts_enabled():
         abort(403)
-    response = jsonify(
-        browser=session.get("login_monitor"),
-        run=monitor_run(current_app.config["DATABASE"]),
-    )
+    run = monitor_run(current_app.config["DATABASE"])
+    alerts = []
+    if run:
+        for check in run["events"]:
+            message = {401: INVALID_CREDENTIALS, 429: LOGIN_LOCKED}.get(check["status"])
+            lock_html = ""
+            if check["lock"]:
+                lock_html = render_template(
+                    "auth/login_lock.html",
+                    login_lock={
+                        "kind": check["lock"],
+                        "retry_after": check["lock_remaining"],
+                        "unlock_at": check["unlock_at"],
+                        "observed_at": check["lock_observed_at"],
+                    },
+                    demo_lock=True,
+                )
+            alerts.append({
+                "message": message,
+                "lock_html": lock_html,
+            })
+    response = jsonify(run_id=run["id"] if run else None, alerts=alerts)
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -106,41 +124,18 @@ def login():
         request.form.get("next") if request.method == "POST" else request.args.get("next")
     )
 
-    monitor_enabled = _monitor_enabled()
-    context = {"next_url": next_url, "show_login_monitor": monitor_enabled}
-    if monitor_enabled:
+    # A submitted form already carries the real response alerts.
+    show_demo_alerts = request.method == "GET" and _demo_alerts_enabled()
+    context = {
+        "next_url": next_url,
+        "show_demo_alerts": show_demo_alerts,
+    }
+    if show_demo_alerts:
         run = monitor_run(current_app.config["DATABASE"])
-        if run and run["phase"] != "running":
-            context["previous_monitor_run"] = run["id"]
+        if run and run["phase"] not in {"running", "paused"}:
+            context["previous_demo_run"] = run["id"]
 
     if request.method == "POST":
-        if monitor_enabled:
-            started = perf_counter()
-            previous = session.get("login_monitor", {})
-            mode = get_security_mode()
-
-            @after_this_request
-            def record_login_response(response):
-                status = response.status_code
-                failures = 0 if status == 302 else previous.get("failures", 0)
-                blocked = 0 if status == 302 else previous.get("blocked", 0)
-                session["login_monitor"] = {
-                    "status": status,
-                    "mode": mode,
-                    "blocked": blocked + (status == 429),
-                    "outcome": {
-                        302: "Authenticated",
-                        400: "Request rejected",
-                        401: "Invalid credentials",
-                        429: "Rate limited",
-                    }.get(status, "Unexpected response"),
-                    "failures": failures + (status == 401),
-                    "elapsed_ms": round((perf_counter() - started) * 1000, 2),
-                    "retry_after": response.headers.get("Retry-After"),
-                    "lock": response.headers.get("X-Login-Lock"),
-                }
-                return response
-
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
@@ -154,9 +149,11 @@ def login():
             context["login_lock"] = result.lock
             lock_headers["X-Login-Lock"] = result.lock.kind
             lock_headers["X-Login-Lock-Remaining"] = str(result.lock.retry_after)
+            lock_headers["X-Login-Lock-Expires-At"] = str(result.lock.unlock_at)
+            lock_headers["X-Login-Lock-Observed-At"] = str(result.lock.observed_at)
 
         if result.retry_after:
-            flash("Too many failed login attempts.", "danger")
+            flash(LOGIN_LOCKED, "danger")
             lock_headers["Retry-After"] = str(result.retry_after)
             return render_template("auth/login.html", **context), 429, lock_headers
 
@@ -169,7 +166,7 @@ def login():
             flash(f"Logged in successfully as {result.user['username']}.", "success")
             return redirect(next_url or url_for("blog.index"))
 
-        flash("Invalid username or password.", "danger")
+        flash(INVALID_CREDENTIALS, "danger")
         return render_template("auth/login.html", **context), 401, lock_headers
 
     return render_template("auth/login.html", **context)

@@ -10,8 +10,11 @@
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-    <div class="flash-messages auth-flash">
+    {% if messages or show_demo_alerts %}
+    <div class="flash-messages auth-flash"{% if not messages %} hidden{% endif %}
+        {% if show_demo_alerts %}data-demo-alerts="{{ url_for('auth.login_demo_alerts') }}"
+        data-previous-run="{{ previous_demo_run | default('') }}"
+        aria-live="polite"{% endif %}>
         {% for category, message in messages %}
         <div class="alert alert-{{ category }}">
             <span>{{ message }}</span>

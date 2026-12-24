@@ -30,7 +30,12 @@ CREATE TABLE IF NOT EXISTS login_locks (
 @dataclass(frozen=True)
 class LoginLock:
     kind: str
-    retry_after: int
+    unlock_at: float
+    observed_at: float
+
+    @property
+    def retry_after(self):
+        return max(0, ceil(self.unlock_at - self.observed_at))
 
 
 @contextmanager
@@ -40,7 +45,7 @@ def login_window(db, username, clock=None):
         db.execute("BEGIN IMMEDIATE")
         db.execute(CREATE_LOGIN_FAILURES)
         db.execute(CREATE_LOGIN_LOCKS)
-        now = (clock or time)()
+        now = float((clock or time)())
         db.execute(
             "DELETE FROM login_failures WHERE failed_at <= ?",
             (now - WINDOW_SECONDS,),
@@ -55,7 +60,7 @@ def login_window(db, username, clock=None):
             "WHERE username = ? AND unlock_at > ?",
             (username, now),
         ).fetchone()
-        yield LoginLock(lock[0], ceil(lock[1] - now)) if lock else None
+        yield LoginLock(lock[0], lock[1], now) if lock else None
 
 
 def clear_login_state(db, username):
@@ -66,7 +71,7 @@ def clear_login_state(db, username):
 
 def record_login_failure(db, username, account_exists, clock=None):
     """Record a rejected credential check and start any newly triggered lock."""
-    now = (clock or time)()
+    now = float((clock or time)())
     db.execute(
         "INSERT INTO login_failures (username, failed_at) VALUES (?, ?)",
         (username, now),
@@ -83,9 +88,9 @@ def record_login_failure(db, username, account_exists, clock=None):
 
     lock = None
     if consecutive >= EXTENDED_FAILURE_LIMIT:
-        lock = LoginLock("extended", EXTENDED_LOCK_SECONDS)
+        lock = LoginLock("extended", now + EXTENDED_LOCK_SECONDS, now)
     elif recent >= FAILURE_LIMIT:
-        lock = LoginLock("temporary", TEMPORARY_LOCK_SECONDS)
+        lock = LoginLock("temporary", now + TEMPORARY_LOCK_SECONDS, now)
 
     if account_exists or lock:
         db.execute(
@@ -94,7 +99,7 @@ def record_login_failure(db, username, account_exists, clock=None):
             "consecutive_failures = excluded.consecutive_failures, "
             "lock_kind = excluded.lock_kind, unlock_at = excluded.unlock_at",
             (username, consecutive, lock.kind if lock else None,
-             now + lock.retry_after if lock else None),
+             lock.unlock_at if lock else None),
         )
     return lock
 

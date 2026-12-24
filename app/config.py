@@ -8,6 +8,8 @@ INSTANCE_DIR = BASE_DIR / "instance"
 DATABASE_PATH = INSTANCE_DIR / "app.db"
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 SEED_PATH = Path(__file__).resolve().parent / "seed.sql"
+DEMO_BLOG_PORT = 5000
+DEMO_LAB_PORT = 5001
 
 
 class Config:

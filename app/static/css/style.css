@@ -1068,6 +1068,10 @@ h2 {
     margin-bottom: 24px;
 }
 
+.auth-flash[hidden] {
+    display: none;
+}
+
 .auth-flash {
     width: 100%;
     max-width: 420px;
@@ -1344,61 +1348,14 @@ h2 {
         padding-left: 0;
     }
 }
-.login-monitor[hidden] {
-    display: none;
-}
-
-.login-monitor {
-    text-align: left;
-}
-
-.login-monitor-header {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-}
-
-.login-monitor-phase,
-.login-monitor-note {
-    color: var(--text-secondary);
-    font-size: 0.85em;
-}
-
-.login-monitor-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
-    gap: 8px;
-    margin-top: 8px;
-}
-
-.login-monitor-grid > div {
-    padding: 8px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: var(--bg-tertiary);
-}
-
-.login-monitor-grid dt {
-    color: var(--text-secondary);
-}
-
-.login-monitor-grid dd {
-    font-weight: 600;
-}
-
-.login-monitor[data-tone="success"] [data-field="outcome"] {
+#brute-log [data-status="302"] {
     color: var(--success-text);
 }
 
-.login-monitor[data-tone="failure"] [data-field="outcome"] {
+#brute-log [data-status="401"] {
     color: var(--danger-text);
 }
 
-.login-monitor[data-tone="limited"] [data-field="outcome"] {
+#brute-log [data-status="429"] {
     color: var(--warning-text);
-}
-
-.login-monitor-conclusion {
-    margin-top: 8px;
 }
